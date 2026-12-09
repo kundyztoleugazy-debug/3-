@@ -74,13 +74,15 @@
       <p id="dashboard-error" class="teacher-error teacher-error-bar" role="alert" hidden></p>
 
       <section id="code-card" class="teacher-code-card" aria-labelledby="code-title" hidden>
-        <div>
-          <h2 id="code-title">Картинка для входа</h2>
+        <div id="card-instructions">
+          <h2 id="code-title">Карточка входа</h2>
+          <p><a id="card-workshop-link" href="/">Ссылка на мастерскую</a></p>
           <p id="code-description"></p>
+          <p id="card-picture-label"></p>
         </div>
         <strong id="issued-code" class="teacher-code"></strong>
         <div class="teacher-actions">
-          <button id="copy-code" class="teacher-button teacher-button-primary" type="button">Копировать</button>
+          <button id="copy-code" class="teacher-button teacher-button-primary" type="button">Копировать инструкцию</button>
           <button id="dismiss-code" class="teacher-button teacher-button-muted" type="button">Готово</button>
         </div>
       </section>
@@ -93,12 +95,14 @@
           </div>
           <form id="add-form" class="teacher-add-form" hidden>
             <label for="student-name">Имя или псевдоним</label>
+            <p id="add-name-help" class="teacher-form-help">Имя в классе должно быть уникальным. Ученик вводит его как на карточке.</p>
             <div class="teacher-add-fields">
-              <input id="student-name" name="name" type="text" maxlength="60" required autocomplete="off">
+              <input id="student-name" name="name" type="text" maxlength="60" required autocomplete="off" aria-describedby="add-name-help">
               <button class="teacher-button teacher-button-primary" type="submit">Создать карточку</button>
             </div>
+            <p id="add-error" class="teacher-error teacher-detail-error" role="alert" hidden></p>
           </form>
-          <p id="no-students" class="teacher-message">Добавьте ученика, чтобы выдать ему код для входа.</p>
+          <p id="no-students" class="teacher-message">Добавьте ученика, чтобы создать ему карточку входа.</p>
           <div id="roster-wrap" class="teacher-roster-wrap" hidden>
             <table class="teacher-roster">
               <thead><tr><th scope="col">Ученик</th><th scope="col">Этап</th><th scope="col">Активность</th></tr></thead>
@@ -119,9 +123,19 @@
             <div class="teacher-detail-content">
               <div class="teacher-actions">
                 <button id="download-project" class="teacher-button teacher-button-muted" type="button" hidden>Скачать Scratch-проект</button>
-                <button id="rotate-code" class="teacher-button teacher-button-muted" type="button">Выдать новый код</button>
+                <button id="show-rename" class="teacher-button teacher-button-muted" type="button" aria-expanded="false" aria-controls="rename-form">Изменить имя</button>
+                <button id="rotate-code" class="teacher-button teacher-button-muted" type="button">Сменить картинку</button>
                 <button id="reopen" class="teacher-button teacher-button-muted" type="button" hidden>Вернуть на доработку</button>
               </div>
+              <form id="rename-form" class="teacher-rename-form" hidden>
+                <label for="rename-name">Новое имя или псевдоним</label>
+                <div class="teacher-add-fields">
+                  <input id="rename-name" name="name" type="text" maxlength="60" required autocomplete="off">
+                  <button class="teacher-button teacher-button-primary" type="submit">Сохранить имя</button>
+                  <button id="cancel-rename" class="teacher-button teacher-button-muted" type="button">Отмена</button>
+                </div>
+                <p id="rename-error" class="teacher-error teacher-detail-error" role="alert" hidden></p>
+              </form>
               <p id="detail-error" class="teacher-error teacher-detail-error" role="alert" hidden></p>
               <h3>Что уже сделано</h3>
               <div id="draft-evidence"></div>

@@ -361,6 +361,11 @@
   font-size: .83rem;
 }
 
+#card-instructions {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .teacher-code {
   padding: 4px 10px;
   color: var(--teacher-dark-purple);
@@ -413,6 +418,19 @@
 
 .teacher-add-form {
   border-bottom: 1px solid var(--teacher-line);
+}
+
+.teacher-form-help {
+  margin: 4px 0;
+  color: var(--teacher-muted);
+  font-size: .8rem;
+}
+
+.teacher-rename-form {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--teacher-line);
+  border-radius: 10px;
 }
 
 .teacher-add-fields {

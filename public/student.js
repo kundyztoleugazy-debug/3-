@@ -5,6 +5,9 @@ const qs = (selector) => document.querySelector(selector);
 const landing = qs('#landing');
 const workshop = qs('#workshop');
 const joinForm = qs('#join-form');
+const joinClass = qs('#join-class');
+const joinName = qs('#join-name');
+const joinError = qs('#join-error');
 const logout = qs('#logout');
 const classLabel = { A: 'А', B: 'Б', V: 'В', 'А': 'А', 'Б': 'Б', 'В': 'В' };
 const palette = ['event', 'motion', 'looks', 'loop', 'event', 'looks'];
@@ -29,12 +32,16 @@ const html = (value = '') => String(value).replace(/[&<>"']/g, (char) => ({
 })[char]);
 
 let lang = localStorage.getItem('igradel_lang') === 'kz' ? 'kz' : 'ru';
-let loginClass = 'А';
 const kzText = {
   joinTitle: 'Оқушының кіруі',
-  joinDesc: 'Мұғалім берген карточкадағы 1 суретті бас — БЖБ бірден басталады.',
-  joinBtn: 'Шеберханаға кіру →',
-  tutorLanding: '<strong>🤖 Тьютор-көмекші · Қалай бастау керек:</strong><ol><li>Мұғалімнен алған карточкаңдағы суретке қара.</li><li>Жоғарыдан сол <b>1 суретті</b> бас.</li><li>Ешқандай кодсыз шеберхана бірден ашылады!</li></ol>',
+  joinDesc: 'Мұғалім берген карточкаға қара. Сыныбыңды таңда, карточкадағы атыңды жаз да, өз суретіңді бас.',
+  classLabel: 'Сыныбың',
+  classEmpty: 'Таңда',
+  nameLabel: 'Карточкадағы атың',
+  pictureLabel: 'Өз суретіңді бас',
+  badLogin: 'Сыныбыңды, атыңды және суретіңді карточкамен салыстырып тексер.',
+  waitLogin: 'Әрекет тым көп болды. Бірнеше минуттан кейін қайталап көр.',
+  connectionError: 'Қосылу мүмкін болмады. Қайта байқап көр.',
   heroTitle: 'Өзіңнің<br><em>алғашқы ойыныңды</em> жаса!',
   heroDesc: 'Әлем мен кейіпкерлерді таңда, блоктармен жандандыр және мұғалімге көрсет.',
   heroBtn: 'Ойынды бастау →',
@@ -78,6 +85,7 @@ let notice = '';
 let animation = 0;
 let actionBusy = false;
 let syncing = false;
+let joining = false;
 
 const api = async (path, method = 'GET', body) => {
   const response = await fetch(`/api/${path}`, {
@@ -606,7 +614,7 @@ function renderBadgeLogin() {
   if (!grid) return;
   grid.innerHTML = Object.entries(loginBadges).map(([id, info]) => `
     <button type="button" class="badge-pick" data-badge="${id}">
-      ${badgeSvg(id)}
+      <span aria-hidden="true">${badgeSvg(id)}</span>
       <span>${lang === 'kz' ? info.nameKz : info.name}</span>
     </button>
   `).join('');
@@ -616,9 +624,13 @@ function applyLandingLang() {
   const isKz = lang === 'kz';
   const btn = qs('#lang-toggle');
   if (btn) btn.textContent = isKz ? 'ҚАЗ / РУС' : 'РУС / ҚАЗ';
-  if (qs('#join-title')) qs('#join-title').textContent = isKz ? kzText.joinTitle : 'Вход ученика';
-  if (qs('#join-desc')) qs('#join-desc').textContent = isKz ? kzText.joinDesc : 'Нажми на свою картинку с карточки, которую дал учитель — и сразу начнётся ПО.';
-  if (qs('#tutor-landing')) qs('#tutor-landing').innerHTML = isKz ? kzText.tutorLanding : '<strong>🤖 Помощник-тьютор · Как начать:</strong><ol><li>Возьми у учителя карточку с твоей картинкой.</li><li>Найди и нажми эту <b>1 картинку</b> выше.</li><li>Мастерская откроется сразу без ввода кодов!</li></ol>';
+  qs('#join-title').textContent = isKz ? kzText.joinTitle : 'Вход ученика';
+  qs('#join-desc').textContent = isKz ? kzText.joinDesc : 'Посмотри на карточку от учителя. Выбери класс, напиши имя с карточки и нажми свою картинку.';
+  qs('#join-class-label').textContent = isKz ? kzText.classLabel : 'Твой класс';
+  qs('#join-class-empty').textContent = isKz ? kzText.classEmpty : 'Выбери';
+  qs('#join-name-label').textContent = isKz ? kzText.nameLabel : 'Имя на карточке';
+  qs('#join-picture-label').textContent = isKz ? kzText.pictureLabel : 'Нажми свою картинку';
+  joinError.hidden = true;
   if (qs('#hero-title')) qs('#hero-title').innerHTML = isKz ? kzText.heroTitle : 'Создай свою<br><em>первую игру!</em>';
   if (qs('.hero-copy p')) qs('.hero-copy p').textContent = isKz ? kzText.heroDesc : 'Выбери мир и героев, оживи их с помощью блоков и покажи учителю, что у тебя получилось.';
   if (qs('.hero-button')) qs('.hero-button').innerHTML = isKz ? kzText.heroBtn : 'Начать игру <span aria-hidden="true">→</span>';
@@ -630,12 +642,10 @@ function applyLandingLang() {
   renderBadgeLogin();
 }
 
-qs('#login-class-tabs')?.addEventListener('click', (event) => {
-  const btn = event.target.closest('[data-login-class]');
-  if (!btn) return;
-  loginClass = btn.dataset.loginClass;
-  qs('#join-error').hidden = true;
-  renderBadgeLogin();
+joinForm.addEventListener('input', () => { joinError.hidden = true; });
+joinForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  if (joinForm.reportValidity()) qs('.badge-pick')?.focus();
 });
 
 qs('#lang-toggle')?.addEventListener('click', () => {
@@ -647,21 +657,46 @@ qs('#lang-toggle')?.addEventListener('click', () => {
 
 qs('#badge-grid')?.addEventListener('click', async (event) => {
   const btn = event.target.closest('[data-badge]');
-  if (!btn) return;
-  const errorNode = qs('#join-error');
-  errorNode.hidden = true;
-  btn.disabled = true;
+  if (!btn || joining) return;
+  joinError.hidden = true;
+  if (!joinForm.reportValidity()) return;
+  const name = joinName.value.trim();
+  if (!name) {
+    joinName.value = '';
+    joinName.reportValidity();
+    return;
+  }
+  const classId = joinClass.value;
+  const pictures = qs('.join-pictures');
+  joining = true;
+  joinForm.setAttribute('aria-busy', 'true');
+  joinClass.disabled = true;
+  joinName.disabled = true;
+  pictures.disabled = true;
   try {
-    const result = await api('student/login', 'POST', { badge: btn.dataset.badge });
+    const result = await api('student/login', 'POST', { classId, name, badge: btn.dataset.badge });
     setSession(result);
     notice = '';
+    joinForm.reset();
     render(true);
     window.scrollTo(0, 0);
   } catch (error) {
-    errorNode.textContent = error.message || 'Картинка не подошла. Проверь класс и попробуй снова.';
-    errorNode.hidden = false;
+    if (lang === 'kz') {
+      joinError.textContent = error.status === 401 ? kzText.badLogin
+        : error.status === 429 ? kzText.waitLogin : kzText.connectionError;
+    } else {
+      joinError.textContent = error.status === 401 ? 'Не получилось войти. Проверь класс, имя и картинку по своей карточке.'
+        : error.status === 429 ? 'Слишком много попыток. Попробуй ещё раз через несколько минут.'
+          : 'Не получилось подключиться. Попробуй ещё раз.';
+    }
+    joinError.hidden = false;
   } finally {
-    btn.disabled = false;
+    joining = false;
+    joinForm.removeAttribute('aria-busy');
+    joinClass.disabled = false;
+    joinName.disabled = false;
+    pictures.disabled = false;
+    if (!student) btn.focus();
   }
 });
 
@@ -702,7 +737,7 @@ setInterval(async () => {
       render();
     }
   } catch (error) {
-    if (error.status === 401) showNotice('Сеанс завершён. Войди с кодом ещё раз.');
+    if (error.status === 401) showNotice('Сеанс завершён. Нажми «Выйти» и войди снова по своей карточке.');
   } finally {
     syncing = false;
   }

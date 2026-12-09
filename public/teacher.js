@@ -20,6 +20,7 @@ const activityLabels = {
 
 const classTabs = byId('class-tabs');
 const addForm = byId('add-form');
+const renameForm = byId('rename-form');
 const gradeForm = byId('grade-form');
 const rosterBody = byId('roster-body');
 const loginForm = byId('login-form');
@@ -329,6 +330,8 @@ function chooseStudent(id) {
       !window.confirm('Перейти к другому ученику без сохранения оценки?')) return;
   selectedId = id;
   gradeDirty = false;
+  setRenameForm(false);
+  hideCode();
   renderOverview();
   byId('detail-name').focus();
   refreshOverview();
@@ -337,25 +340,60 @@ function chooseStudent(id) {
 function setAddForm(open) {
   addForm.hidden = !open;
   byId('show-add').setAttribute('aria-expanded', String(open));
+  feedback('add-error', '');
   if (open) byId('student-name').focus();
   else addForm.reset();
 }
 
-function presentCode(code, name) {
+function setRenameForm(open) {
+  renameForm.hidden = !open;
+  byId('show-rename').setAttribute('aria-expanded', String(open));
+  feedback('rename-error', '');
+  if (open) {
+    const input = byId('rename-name');
+    input.value = currentStudent().name;
+    input.focus();
+    input.select();
+  } else {
+    renameForm.reset();
+  }
+}
+
+function classLabel(classId) {
+  return '3 «' + classId + '»';
+}
+
+function badgeChip(id) {
+  const chip = element('span', null, 'teacher-badge-chip');
+  chip.innerHTML = badgeSvg(id);
+  chip.querySelector('svg')?.setAttribute('aria-hidden', 'true');
+  chip.append(element('span', loginBadges[id]?.name || id));
+  return chip;
+}
+
+function presentCode(student, code = student.badgeCode) {
+  const issued = byId('issued-code');
+  const workshop = byId('card-workshop-link');
+  const label = loginBadges[code]?.name || code;
+  const description = 'Выбери ' + classLabel(student.classId) + ' и введи имя как на карточке: «' + student.name + '».';
+  const picture = 'Нажми на картинку «' + label + '».';
   const card = byId('code-card');
-  const id = String(code || '').trim();
-  const label = loginBadges[id]?.name || id;
-  byId('issued-code').innerHTML = `<span class="teacher-badge-chip">${badgeSvg(id)}<span>${label}</span></span>`;
-  byId('issued-code').dataset.textCode = label;
-  setText('code-description', 'Передайте эту картинку ученику: ' + name + '.');
+  issued.replaceChildren(badgeChip(code));
+  workshop.textContent = workshop.href;
+  card.dataset.copyText = [workshop.href, description, picture].join('\n');
+  setText('code-description', description);
+  setText('card-picture-label', picture);
   card.hidden = false;
   byId('copy-code').focus();
 }
 
 function hideCode() {
-  byId('code-card').hidden = true;
+  const card = byId('code-card');
+  card.hidden = true;
+  delete card.dataset.copyText;
   setText('issued-code', '');
   setText('code-description', '');
+  setText('card-picture-label', '');
 }
 
 function showLogin() {
@@ -369,7 +407,8 @@ function showLogin() {
   gradeDirty = false;
   renderOverview();
   hideCode();
-  byId('student-name').value = '';
+  setAddForm(false);
+  setRenameForm(false);
   byId('grade-feedback').value = '';
   byId('rubric-fields').replaceChildren();
   byId('draft-evidence').replaceChildren();
@@ -424,12 +463,12 @@ async function refreshOverview() {
   }
 }
 
-async function runAction(button, action, successText) {
+async function runAction(button, action, successText, errorId = 'dashboard-error') {
   if (pendingAction) return;
   pendingAction = true;
   refreshVersion += 1;
   button.disabled = true;
-  feedback('dashboard-error', '');
+  feedback(errorId, '');
   try {
     await action();
     if (successText) announce(successText);
@@ -439,7 +478,7 @@ async function runAction(button, action, successText) {
       showLogin();
       feedback('login-error', 'Войдите снова, чтобы продолжить работу.');
     } else {
-      feedback('dashboard-error', error.message);
+      feedback(errorId, error.message);
     }
   } finally {
     pendingAction = false;
@@ -481,6 +520,7 @@ classTabs.addEventListener('click', event => {
   selectedId = null;
   gradeDirty = false;
   setAddForm(false);
+  setRenameForm(false);
   hideCode();
   feedback('dashboard-error', '');
   renderOverview();
@@ -510,8 +550,9 @@ addForm.addEventListener('submit', event => {
     selectedId = result.student.id;
     gradeDirty = false;
     setAddForm(false);
-    presentCode(result.code, result.student.name);
-  }, 'Ученик добавлен.');
+    setRenameForm(false);
+    presentCode(result.student, result.code);
+  }, 'Ученик добавлен.', 'add-error');
 });
 
 rosterBody.addEventListener('click', event => {
@@ -521,11 +562,37 @@ rosterBody.addEventListener('click', event => {
 
 byId('rotate-code').addEventListener('click', event => {
   const student = currentStudent();
-  if (!student || !window.confirm('Выдать новый код ученику «' + student.name + '»? Старый код перестанет действовать.')) return;
+  if (!student || !window.confirm('Заменить картинку для ученика «' + student.name + '»? Передайте ученику обновлённую карточку.')) return;
   runAction(event.currentTarget, async () => {
     const result = await api('/api/teacher/students/' + encodeURIComponent(student.id), 'PATCH', { action: 'rotate-code' });
-    presentCode(result.code, result.student.name);
-  }, 'Новый код создан.');
+    presentCode(result.student, result.code);
+  }, 'Картинка заменена.');
+});
+
+byId('show-rename').addEventListener('click', () => {
+  if (currentStudent() && !pendingAction) setRenameForm(renameForm.hidden);
+});
+
+byId('cancel-rename').addEventListener('click', () => {
+  if (pendingAction) return;
+  setRenameForm(false);
+  byId('show-rename').focus();
+});
+
+renameForm.addEventListener('submit', event => {
+  event.preventDefault();
+  const student = currentStudent();
+  const name = byId('rename-name').value.trim();
+  if (!student || !name) return;
+  runAction(event.submitter, async () => {
+    const result = await api('/api/teacher/students/' + encodeURIComponent(student.id), 'PATCH', {
+      action: 'rename',
+      name,
+    });
+    setRenameForm(false);
+    if (result.student.badgeCode) presentCode(result.student);
+    else byId('detail-name').focus();
+  }, 'Имя сохранено.', 'rename-error');
 });
 
 byId('reopen').addEventListener('click', event => {
@@ -554,22 +621,23 @@ byId('dismiss-code').addEventListener('click', () => {
 });
 
 byId('copy-code').addEventListener('click', async () => {
-  const code = byId('issued-code');
+  const instructions = byId('code-card').dataset.copyText;
+  if (!instructions) return;
   if (navigator.clipboard) {
     try {
-      await navigator.clipboard.writeText(code.dataset.textCode || code.textContent);
-      announce('Код скопирован.');
+      await navigator.clipboard.writeText(instructions);
+      announce('Инструкция скопирована.');
       return;
     } catch {
-      // Select the code when the browser blocks clipboard access.
+      // The browser may require manual copying.
     }
   }
   const selection = window.getSelection();
   const range = document.createRange();
-  range.selectNodeContents(code);
+  range.selectNodeContents(byId('card-instructions'));
   selection.removeAllRanges();
   selection.addRange(range);
-  announce('Код выделен для копирования.');
+  announce('Инструкция выделена для копирования.');
 });
 
 gradeForm.addEventListener('input', () => {
@@ -610,9 +678,11 @@ try {
   feedback('login-error', error.message);
 }
 
-byId('print-cards')?.addEventListener('click', () => {
+byId('print-cards').addEventListener('click', () => {
+  if (pendingAction) return;
+  feedback('dashboard-error', '');
   const students = overview.students
-    .filter((s) => s.classId === selectedClass)
+    .filter(student => student.classId === selectedClass)
     .sort((a, b) => a.name.localeCompare(b.name, 'ru'));
   if (!students.length) {
     feedback('dashboard-error', 'В этом классе пока нет учеников.');
@@ -623,32 +693,63 @@ byId('print-cards')?.addEventListener('click', () => {
     feedback('dashboard-error', 'Разрешите всплывающие окна для печати карточек.');
     return;
   }
-  const cardsHtml = students.map((s) => {
-    const id = typeof s.badgeCode === 'string' ? s.badgeCode : (Array.isArray(s.badgeCode) ? s.badgeCode[0] : '');
-    const badges = id
-      ? `<div class="p-badge" style="grid-column:1/-1">${badgeSvg(id)}<span>${loginBadges[id]?.name || id}</span></div>`
-      : '<div class="p-none">Нажмите «Новый код» у ученика</div>';
-    return `<div class="p-card">
-      <div class="p-head"><strong>${s.name.replace(/[<>&"]/g, '')}</strong><span>3 «${selectedClass}»</span></div>
-      <div class="p-row">${badges}</div>
-    </div>`;
-  }).join('');
-  win.document.write(`<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>Карточки 3 «${selectedClass}»</title>
+  win.opener = null;
+  win.document.write(`<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>Карточки входа</title>
     <style>
       body{font-family:system-ui,sans-serif;margin:16px;color:#1e1b2e}
       h1{font-size:18px;margin:0 0 12px}
-      .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+      .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
       .p-card{border:1.5px dashed #8a79b8;border-radius:12px;padding:10px;break-inside:avoid}
-      .p-head{display:flex;justify-content:space-between;font-size:13px;margin-bottom:8px;border-bottom:1px solid #ece6f6;padding-bottom:4px}
-      .p-row{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center}
+      .p-head{display:flex;justify-content:space-between;gap:8px;font-size:13px;border-bottom:1px solid #ece6f6;padding-bottom:4px}
+      .p-head strong,.p-url{overflow-wrap:anywhere}
+      .p-head span{white-space:nowrap}
+      .p-steps{font-size:11px;padding-inline-start:16px;margin:7px 0}
+      .p-steps li+li{margin-top:3px}
+      .p-badge{text-align:center}
       .p-badge svg{width:46px;height:50px;display:block;margin:0 auto}
       .p-badge span{font-size:11px;font-weight:700;display:block}
-      .p-none{grid-column:1/-1;font-size:11px;color:#666}
+      .p-none{font-size:11px;color:#666}
+      .no-print{margin-bottom:12px}
+      @media screen and (max-width:620px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
       @media print{.no-print{display:none}}
     </style></head><body>
-    <button class="no-print" onclick="window.print()" style="margin-bottom:12px;padding:8px 14px;font-weight:700;cursor:pointer">🖨️ Печать</button>
-    <h1>Карточки входа · 3 «${selectedClass}»</h1>
-    <div class="grid">${cardsHtml}</div>
+    <button id="start-print" class="no-print" type="button">Печать</button>
+    <h1></h1>
+    <p class="no-print">Картинки могут повторяться. Передайте каждому ученику карточку с его именем.</p>
+    <div class="grid"></div>
     </body></html>`);
   win.document.close();
+  win.document.querySelector('h1').textContent = 'Карточки входа · ' + classLabel(selectedClass);
+  win.document.getElementById('start-print').addEventListener('click', () => win.print());
+
+  const worksheet = win.document.querySelector('.grid');
+  const url = byId('card-workshop-link').href;
+  const cards = students.map(student => {
+    const card = element('section', null, 'p-card');
+    const heading = element('div', null, 'p-head');
+    heading.append(element('strong', student.name), element('span', classLabel(student.classId)));
+    card.append(heading);
+
+    const id = student.badgeCode;
+    if (!loginBadges[id]) {
+      card.append(element('p', 'В панели учителя нажмите «Сменить картинку».', 'p-none'));
+      return card;
+    }
+
+    const steps = element('ol', null, 'p-steps');
+    const open = element('li', 'Открой ');
+    const link = element('a', url, 'p-url');
+    link.href = url;
+    open.append(link);
+    steps.append(
+      open,
+      element('li', 'Выбери ' + classLabel(student.classId) + ' и введи имя как на карточке.'),
+      element('li', 'Нажми на картинку ниже.'),
+    );
+    const picture = element('div', null, 'p-badge');
+    picture.append(badgeChip(id));
+    card.append(steps, picture);
+    return card;
+  });
+  worksheet.append(...cards);
 });

@@ -1,10 +1,11 @@
-import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import { createReadStream, mkdirSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { choices, criteria, steps } from './public/assessment.js';
+import { loginBadges } from './public/artwork.js';
 
 const projectRoot = fileURLToPath(new URL('./', import.meta.url));
 const publicRoot = resolve(projectRoot, 'public');
@@ -17,7 +18,7 @@ const cookieName = 'game_studio_session';
 const bodyLimit = 64 * 1024;
 const maxStep = steps.length - 1;
 const classes = ['А', 'Б', 'В'];
-const codeAlphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+const loginBadgeIds = Object.keys(loginBadges);
 
 if (teacherPassword && teacherPassword.length < 12) {
   throw new Error('TEACHER_PASSWORD должен содержать не менее 12 символов.');
@@ -41,6 +42,8 @@ database.exec(`
     name TEXT NOT NULL,
     class_id TEXT NOT NULL REFERENCES classes(id),
     code_hash TEXT NOT NULL UNIQUE,
+    badge_code TEXT,
+    login_name TEXT NOT NULL,
     step INTEGER NOT NULL DEFAULT 0 CHECK (step BETWEEN 0 AND 5),
     data TEXT NOT NULL DEFAULT '{}',
     revision INTEGER NOT NULL DEFAULT 0,
@@ -87,7 +90,24 @@ database.exec(`
     );
   END;
 `);
-try { database.exec('ALTER TABLE students ADD COLUMN badge_code TEXT'); } catch {}
+database.exec('BEGIN IMMEDIATE');
+try {
+  const columns = new Set(database.prepare('PRAGMA table_info(students)').all().map(({ name }) => name));
+  if (!columns.has('badge_code')) database.exec('ALTER TABLE students ADD COLUMN badge_code TEXT');
+  if (!columns.has('login_name')) {
+    database.exec('ALTER TABLE students ADD COLUMN login_name TEXT');
+    const save = database.prepare('UPDATE students SET login_name = ?, badge_code = ?, code_hash = ? WHERE id = ?');
+    for (const { id, name, badge_code: badge } of database.prepare('SELECT id, name, badge_code FROM students').all()) {
+      save.run(normalizeName(name), loginBadgeIds.includes(badge) ? badge : pickBadge(), digest(id), id);
+    }
+    database.exec("DELETE FROM sessions WHERE role = 'student'");
+  }
+  database.exec('CREATE INDEX IF NOT EXISTS students_by_login ON students(class_id, login_name)');
+  database.exec('COMMIT');
+} catch (error) {
+  database.exec('ROLLBACK');
+  throw error;
+}
 const addClass = database.prepare('INSERT OR IGNORE INTO classes (id) VALUES (?)');
 for (const classId of classes) addClass.run(classId);
 
@@ -98,12 +118,19 @@ const queries = {
   student: database.prepare('SELECT * FROM students WHERE id = ?'),
   students: database.prepare('SELECT * FROM students ORDER BY class_id, name, id'),
   activity: database.prepare('SELECT kind, step, at FROM activity WHERE student_id = ? ORDER BY id DESC LIMIT 30'),
-  studentByCode: database.prepare('SELECT * FROM students WHERE code_hash = ?'),
+  studentsByLogin: database.prepare('SELECT * FROM students WHERE class_id = ? AND login_name = ? LIMIT 2'),
   addStudent: database.prepare(`
-    INSERT INTO students (id, name, class_id, code_hash, badge_code, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?)
+    INSERT INTO students (id, name, class_id, code_hash, badge_code, login_name, updated_at)
+    SELECT $id, $name, $classId, $hash, $badge, $loginName, $time
+    WHERE NOT EXISTS (SELECT 1 FROM students WHERE class_id = $classId AND login_name = $loginName)
   `),
-  changeCode: database.prepare('UPDATE students SET code_hash = ?, badge_code = ? WHERE id = ?'),
+  renameStudent: database.prepare(`
+    UPDATE students SET name = $name, login_name = $loginName
+    WHERE id = $id AND NOT EXISTS (
+      SELECT 1 FROM students WHERE class_id = $classId AND login_name = $loginName AND id <> $id
+    )
+  `),
+  changeBadge: database.prepare('UPDATE students SET badge_code = ? WHERE id = ?'),
   beginWork: database.prepare(`
     UPDATE students SET status = 'in-progress', updated_at = ?
     WHERE id = ? AND status = 'not-started'
@@ -197,20 +224,29 @@ function getStudent(id) {
   return row;
 }
 
-const loginBadgeIds = [
-  'bars', 'aidana', 'arman', 'berkut', 'robot', 'fox', 'rocket', 'crystal',
-  'star', 'planet', 'yurt', 'tulip', 'mountain', 'laptop', 'gamepad', 'lightning',
-  'compass', 'key', 'crown', 'sun', 'shield', 'book', 'apple', 'medal',
-  'comet', 'owl', 'tiger', 'lion', 'dolphin', 'butterfly', 'rainbow', 'balloon',
-  'camera', 'trophy', 'magnet', 'bell',
-];
+function displayName(value) {
+  return typeof value === 'string' ? value.replace(/\s+/gu, ' ').trim() : '';
+}
 
-function newCode() {
-  const available = loginBadgeIds.filter((id) => !queries.studentByCode.get(digest(id)));
-  if (!available.length) fail(400, 'Закончились свободные картинки (максимум 36 учеников).');
-  const code = available[randomBytes(1)[0] % available.length];
-  const hash = digest(code);
-  return { code, hash };
+function normalizeName(value) {
+  return displayName(value.normalize('NFKC')).toLocaleLowerCase('ru');
+}
+
+function readStudentName(value) {
+  const name = displayName(value);
+  if (!name || name.length > 60 || /[\p{Cc}\p{Cf}]/u.test(name)) return '';
+  return name;
+}
+
+function requireStudentName(value) {
+  const name = readStudentName(value);
+  if (!name) fail(400, 'Введите имя или псевдоним ученика длиной до 60 символов.');
+  return name;
+}
+
+function pickBadge(excluded) {
+  const available = loginBadgeIds.filter((badge) => badge !== excluded);
+  return available[randomInt(available.length)];
 }
 
 function tokenHash(token, role) {
@@ -256,14 +292,12 @@ function requireRole(request, role) {
 
 const loginFailures = new Map();
 
-function loginLimit(request, role) {
+function loginLimit(key, maxFailures) {
   const time = Date.now();
   for (const [key, entry] of loginFailures) {
     if (entry.expiresAt <= time) loginFailures.delete(key);
   }
-  const key = `${role}:${request.socket.remoteAddress}`;
   const entry = loginFailures.get(key);
-  const maxFailures = role === 'teacher' ? 8 : 120;
   if (entry?.failures >= maxFailures) fail(429, 'Слишком много попыток. Попробуйте через несколько минут.');
   return () => {
     const expiresAt = time + 5 * 60 * 1000;
@@ -364,7 +398,7 @@ async function handleApi(request, response, path) {
 
   if (route === 'POST /api/teacher/login') {
     if (!teacherPassword) fail(503, 'Для входа учителя задайте TEACHER_PASSWORD при запуске сервера.');
-    const recordFailure = loginLimit(request, 'teacher');
+    const recordFailure = loginLimit(`teacher:${request.socket.remoteAddress}`, 8);
     const password = typeof body.password === 'string' ? body.password : '';
     const supplied = Buffer.from(digest(password), 'hex');
     const expected = Buffer.from(digest(teacherPassword), 'hex');
@@ -377,18 +411,20 @@ async function handleApi(request, response, path) {
   }
 
   if (route === 'POST /api/student/login') {
-    const recordFailure = loginLimit(request, 'student');
-    let student = null;
-    if (typeof body.badge === 'string' && loginBadgeIds.includes(body.badge)) {
-      student = queries.studentByCode.get(digest(body.badge));
-    } else if (typeof body.code === 'string') {
-      const legacy = body.code.toUpperCase().replace(/[-\s]/g, '');
-      if (legacy.length === 10) student = queries.studentByCode.get(digest(legacy));
-    }
-    if (!student) {
+    const recordFailure = loginLimit(`student:${request.socket.remoteAddress}`, 120);
+    const name = readStudentName(body.name);
+    const canLookup = name && classes.includes(body.classId);
+    const loginName = canLookup ? normalizeName(name) : '';
+    const profileKey = canLookup ? `student-login:${body.classId}:${loginName}` : null;
+    const recordProfileFailure = canLookup ? loginLimit(profileKey, 5) : null;
+    const matches = canLookup ? queries.studentsByLogin.all(body.classId, loginName) : [];
+    const [student] = matches;
+    if (matches.length !== 1 || student.badge_code !== body.badge || !loginBadgeIds.includes(body.badge)) {
       recordFailure();
-      fail(401, 'Эта картинка не подошла. Проверь свою карточку и попробуй другую.');
+      recordProfileFailure?.();
+      fail(401, 'Не получилось войти. Проверь класс, имя и картинку на своей карточке.');
     }
+    loginFailures.delete(profileKey);
     startSession(request, response, 'student', student.id);
     if (queries.class.get(student.class_id).open) queries.beginWork.run(now(), student.id);
     return { role: 'student', ...workView(getStudent(student.id)) };
@@ -422,12 +458,14 @@ async function handleApi(request, response, path) {
 
   if (route === 'POST /api/teacher/students') {
     requireRole(request, 'teacher');
-    const name = typeof body.name === 'string' ? body.name.trim() : '';
-    if (!name || name.length > 60 || /[\p{Cc}\p{Cf}]/u.test(name)) fail(400, 'Введите имя или псевдоним ученика длиной до 60 символов.');
-    if (!classes.includes(body.classId)) fail(400, 'Выберите класс ученика.');
-    const { code, hash } = newCode();
+    const name = requireStudentName(body.name);
+    const classId = body.classId;
+    if (!classes.includes(classId)) fail(400, 'Выберите класс ученика.');
+    const code = pickBadge();
     const id = randomUUID();
-    queries.addStudent.run(id, name, body.classId, hash, code, now());
+    // Keep the unique legacy database column populated without using it for authentication.
+    const result = queries.addStudent.run({ id, name, classId, hash: digest(id), badge: code, loginName: normalizeName(name), time: now() });
+    if (!result.changes) fail(409, 'В этом классе уже есть такое имя. Укажите другое имя или псевдоним.');
     return { student: teacherStudentView(getStudent(id)), code };
   }
 
@@ -438,11 +476,19 @@ async function handleApi(request, response, path) {
     const student = getStudent(id);
     if (method === 'GET') return detailView(student);
 
+    if (body.action === 'rename') {
+      const name = requireStudentName(body.name);
+      const result = queries.renameStudent.run({ id, name, classId: student.class_id, loginName: normalizeName(name) });
+      if (!result.changes) fail(409, 'В этом классе уже есть такое имя. Укажите другое имя или псевдоним.');
+      return detailView(getStudent(id));
+    }
+
     if (body.action === 'rotate-code') {
-      const { code, hash } = newCode();
+      let code;
       database.exec('BEGIN IMMEDIATE');
       try {
-        queries.changeCode.run(hash, code, id);
+        code = pickBadge(getStudent(id).badge_code);
+        queries.changeBadge.run(code, id);
         queries.deleteStudentSessions.run(id);
         database.exec('COMMIT');
       } catch (error) {
