@@ -1,4 +1,5 @@
 import { choices, maxScore, steps } from './assessment.js';
+import { characterSvg, sceneSvg, overlaySvg, loginBadges, badgeSvg } from './artwork.js';
 
 const qs = (selector) => document.querySelector(selector);
 const landing = qs('#landing');
@@ -8,13 +9,60 @@ const logout = qs('#logout');
 const classLabel = { A: 'А', B: 'Б', V: 'В', 'А': 'А', 'Б': 'Б', 'В': 'В' };
 const palette = ['event', 'motion', 'looks', 'loop', 'event', 'looks'];
 const themedBackgrounds = {
-  garden: ['meadow', 'forest'],
-  space: ['stars', 'moon'],
-  stage: ['stage', 'gallery'],
+  alatau: ['valley', 'lake'],
+  space: ['baikonur', 'moon'],
+  steppe: ['steppe', 'yurt'],
+  tech: ['lab', 'park'],
 };
+let soundMuted = false;
+let tutorOpen = true;
+const tutorGuides = [
+  'Нажми на одну карточку формата, одну тему и одного главного героя. Когда выберешь — нажми кнопку «Дальше →» внизу.',
+  'Сначала напечатай свой план в верхнем поле. Затем нажимай на цветные блоки, чтобы собрать схему. Кнопки ↑ и ↓ меняют порядок блоков, а × удаляет лишний блок.',
+  'Нажми на один фон для начала и на другой фон для продолжения. Потом нажми «Дальше →».',
+  'Нажми на цифру повторений, а затем добавляй блоки команд внутрь цикла. Справа нажми «▶ Запустить игру», чтобы увидеть результат на экране!',
+  'Выбери второго героя, нажми на способ встречи и впиши его реплику в поле ввода. Проверь сценку кнопкой «▶ Запустить игру».',
+  'Запусти игру и проверь, всё ли тебе нравится. Придумай название в поле ввода и нажми «Отправить учителю ✓». Файл .sb3 можно скачать для Scratch.',
+];
 const html = (value = '') => String(value).replace(/[&<>"']/g, (char) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 })[char]);
+
+let lang = localStorage.getItem('igradel_lang') === 'kz' ? 'kz' : 'ru';
+let loginClass = 'А';
+const kzText = {
+  joinTitle: 'Оқушының кіруі',
+  joinDesc: 'Мұғалім берген карточкадағы 1 суретті бас — БЖБ бірден басталады.',
+  joinBtn: 'Шеберханаға кіру →',
+  tutorLanding: '<strong>🤖 Тьютор-көмекші · Қалай бастау керек:</strong><ol><li>Мұғалімнен алған карточкаңдағы суретке қара.</li><li>Жоғарыдан сол <b>1 суретті</b> бас.</li><li>Ешқандай кодсыз шеберхана бірден ашылады!</li></ol>',
+  heroTitle: 'Өзіңнің<br><em>алғашқы ойыныңды</em> жаса!',
+  heroDesc: 'Әлем мен кейіпкерлерді таңда, блоктармен жандандыр және мұғалімге көрсет.',
+  heroBtn: 'Ойынды бастау →',
+  routeHead: 'Идеядан ойынға дейін',
+  prev: '← Артқа',
+  next: 'Келесі →',
+  submit: 'Мұғалімге жіберу ✓',
+  play: '▶ Ойынды іске қосу',
+  tutorHead: 'Тьютор-көмекші: бұл қадамда не істеу керек',
+  tutorHide: 'Жасыру',
+  tutorShow: 'Көрсету',
+  tutorGuides: [
+    'Форматты, тақырыпты және басты кейіпкерді бас. Таңдап болған соң төмендегі «Келесі →» батырмасын бас.',
+    'Алдымен жоғарғы өріске жоспарыңды жаз. Содан кейін түрлі-түсті блоктарды басып сызба құрастыр. ↑ және ↓ блоктардың орнын ауыстырады, × артық блокты өшіреді.',
+    'Бастапқы және келесі көрініс үшін екі түрлі фонды бас. Содан кейін «Келесі →» батырмасын бас.',
+    'Қайталау санын таңда, содан кейін цикл ішіне команда блоктарын қос. Оң жақтағы «▶ Ойынды іске қосу» батырмасын басып тексер!',
+    'Екінші кейіпкерді, кездесу тәсілін таңда және оның сөзін жаз. «▶ Ойынды іске қосу» батырмасымен тексер.',
+    'Ойынды іске қосып тексер. Атауын жазып, «Мұғалімге жіберу ✓» батырмасын бас. Қаласаң .sb3 файлын жүктеп ал.',
+  ],
+  steps: [
+    { title: 'Ойын идеясы', summary: 'Әлеміңді таңда' },
+    { title: 'Ойын жоспары', summary: 'Сызба құрастыр' },
+    { title: 'Сахна', summary: 'Екі фон таңда' },
+    { title: 'Цикл', summary: 'Кейіпкерді қозғалт' },
+    { title: 'Кездесу', summary: 'Кейіпкерлерді достастыр' },
+    { title: 'Менің ойыным', summary: 'Тексер және жібер' },
+  ],
+};
 
 let student;
 let classOpen = true;
@@ -55,6 +103,12 @@ function setSession(result) {
   saveMessage = '';
 }
 
+function choiceVisual(group, id, icon) {
+  if (group === 'hero') return `<span class="choice-svg" aria-hidden="true">${characterSvg(id, false)}</span>`;
+  if (group === 'background') return `<span class="choice-thumb" aria-hidden="true">${sceneSvg(id)}</span>`;
+  return `<span class="choice-icon" aria-hidden="true">${icon}</span>`;
+}
+
 function picker(group, field, label, exclude) {
   const options = Object.entries(choices[group]);
   const recommended = group === 'background' ? themedBackgrounds[local.theme] : undefined;
@@ -63,7 +117,7 @@ function picker(group, field, label, exclude) {
     <legend>${label}</legend><div class="pick-grid">
     ${options.map(([id, choice]) => `<label class="pick-option" data-value="${id}">
       <input type="radio" name="${field}" value="${id}" ${local[field] === id ? 'checked' : ''} ${id === exclude ? 'disabled' : ''}>
-      <span class="pick-contents"><span class="choice-icon" aria-hidden="true">${choice.icon}</span><strong>${choice.label}</strong>${choice.detail ? `<small>${choice.detail}</small>` : ''}</span>
+      <span class="pick-contents">${choiceVisual(group, id, choice.icon)}<strong>${choice.label}</strong>${choice.detail ? `<small>${choice.detail}</small>` : ''}</span>
     </label>`).join('')}</div></fieldset>`;
 }
 
@@ -100,15 +154,20 @@ function blocks(field, allowed, max) {
 
 function preview() {
   return `<section class="preview-card" aria-labelledby="preview-title">
-    <div class="preview-head"><h2 id="preview-title">Экран игры</h2><span>ПРЕДПРОСМОТР</span></div>
+    <div class="preview-head"><h2 id="preview-title">Экран игры</h2><button type="button" class="sound-toggle" data-action="mute" aria-label="Переключить звук">${soundMuted ? '🔇 Без звука' : '🔊 Звук'}</button></div>
     <div class="game-scene" id="game-scene" data-scene="${html(local.background1 || 'empty')}">
-      <span class="scene-deco" aria-hidden="true">✧ &nbsp; · · &nbsp; ✦</span>
+      <div class="scene-backdrop" id="scene-backdrop">${local.background1 ? sceneSvg(local.background1) : ''}</div>
+      <div class="scene-overlay" id="scene-overlay">${overlaySvg(local.format)}</div>
+      <div class="quest-items" id="quest-items">${local.format === 'quest' || local.format === 'game' ? (choices.collectible[local.collectible || 'gems']?.items || ['💎','💎','💎']).map((ic, idx) => `<span data-q="${idx + 1}">${ic}</span>`).join('') : ''}</div>
       <span class="scene-name" id="scene-name">${choices.background[local.background1]?.label || 'Выбери фон'}</span>
-      <span class="sprite main-sprite" id="main-sprite" role="img" aria-label="Главный герой">${choices.hero[local.hero]?.icon || '✦'}</span>
-      <span class="sprite partner-sprite" id="partner-sprite" role="img" aria-label="Второй герой">${choices.hero[local.partner]?.icon || ''}</span>
+      <span class="scene-hud" id="scene-hud" hidden></span>
+      <div class="sprite main-sprite" id="main-sprite" role="img" aria-label="Главный герой">${local.hero ? characterSvg(local.hero, false) : ''}</div>
+      <div class="sprite partner-sprite" id="partner-sprite" role="img" aria-label="Второй герой">${local.partner ? characterSvg(local.partner, false) : ''}</div>
+      <span class="signal-pulse" id="signal-pulse" hidden>📨</span>
       <span class="speech" id="game-speech" hidden></span>
+      <div class="confetti-layer" id="confetti-layer" hidden></div>
     </div>
-    <button type="button" class="outline run-button" data-action="play">▶ Запустить игру</button>
+    <button type="button" class="outline run-button" data-action="play">${lang === 'kz' ? kzText.play : '▶ Запустить игру'}</button>
     <div class="preview-status" id="play-status" aria-live="polite"></div>
   </section>`;
 }
@@ -124,11 +183,18 @@ function finalSummary() {
 
 function renderStep() {
   if (step === 0) {
-    return `${picker('theme', 'theme', 'Выбери тему игры')}
-      ${picker('hero', 'hero', 'Выбери главного героя', local.partner)}`;
+    return `${picker('format', 'format', lang === 'kz' ? 'Форматты таңда: квест, ойын немесе мультфильм' : 'Выбери формат: квест, игра или мультфильм')}
+      ${picker('theme', 'theme', 'Выбери тему игры')}
+      ${local.format === 'quest' || local.format === 'game' ? picker('collectible', 'collectible', lang === 'kz' ? 'Жолда не жинаймыз?' : 'Что будем собирать по пути?') : ''}
+      ${picker('hero', 'hero', lang === 'kz' ? 'Басты кейіпкерді таңда' : 'Выбери главного героя', local.partner)}`;
   }
+  const formatScenarios = {
+    quest: 'Квест-задание: герой проходит цепочку из 3 контрольных точек на карте — на каждой точке он делает шаг по тропе и меняет костюм (маскировку) 3 раза, чтобы дойти до цели.',
+    game: 'Игровое задание: по правилам герой преодолевает 3 препятствия — перепрыгивает барьер (шаг) и меняет костюм для ускорения 3 раза, набирая очки.',
+    cartoon: 'Сценарий мультфильма: герой «оживает» за счёт смены кадров — он выходит на сцену (шаг) и меняет позу/кадр (смена костюма) 3 раза перед встречей с другом.',
+  };
   if (step === 1) {
-    return `<div class="scenario">По сценарию герой делает шаг и меняет костюм. Он выполняет эту пару действий три раза.</div>
+    return `<div class="scenario">${formatScenarios[local.format] || formatScenarios.quest}</div>
       ${textField('words', 'Опиши действия героя своими словами', 'Что он делает? Сколько раз?', 500, true)}
       ${blocks('diagram', ['start', 'repeat', 'step', 'costume', 'end', 'say'], 7)}`;
   }
@@ -139,7 +205,12 @@ function renderStep() {
       ${picker('background', 'background2', 'Фон после цикла', local.background1)}`;
   }
   if (step === 3) {
-    return `<div class="scenario">Собери команды по сценарию из плана и запусти игру, чтобы увидеть, как работает цикл.</div>
+    const runHint = local.format === 'game'
+      ? 'Собери команды для прыжков через барьеры и нажми «Запустить», чтобы увидеть счётчик очков.'
+      : local.format === 'cartoon'
+        ? 'Собери команды для покадровой анимации и нажми «Запустить», чтобы увидеть смену кадров.'
+        : 'Собери команды для прохождения точек квеста и нажми «Запустить», чтобы увидеть маршрут.';
+    return `<div class="scenario">${runHint}</div>
       <fieldset ${active() ? '' : 'disabled'} class="pick-group"><legend>Сколько раз повторить действия?</legend><div class="number-choices">
       ${[1, 2, 3, 4, 5].map((count) => `<label><input type="radio" name="count" value="${count}" ${count === local.count ? 'checked' : ''}><span>${count}</span></label>`).join('')}
       </div></fieldset>${blocks('actions', ['step', 'costume', 'say'], 4)}`;
@@ -171,24 +242,31 @@ function render(focusHeading = false) {
   qs('#route-link').hidden = Boolean(student);
   if (!student) return;
 
-  const item = steps[step];
+  const item = lang === 'kz' ? { ...steps[step], ...kzText.steps[step] } : steps[step];
   const editable = active();
   const statusLabel = ['submitted', 'graded'].includes(student.status) ? 'Отправлено учителю' : 'Черновик сохранён';
   const lockNote = !classOpen ? 'Учитель приостановил работу класса. Черновик можно посмотреть.' : '';
   workshop.innerHTML = `
     <div class="workshop-heading"><p class="eyebrow">МАСТЕРСКАЯ ИГР</p><div class="workshop-title-row"><h1>Твоя мастерская</h1><span class="identity">${html(student.name)} · 3 «${classLabel[student.classId] || html(student.classId)}»</span></div></div>
-    <nav class="wizard-nav" aria-label="Шаги мастерской">${steps.map((level, i) => `<button type="button" data-step="${i}" ${i === step ? 'aria-current="step"' : ''}><span>${i + 1}</span>${level.title}</button>`).join('')}</nav>
+    <nav class="wizard-nav" aria-label="Шаги мастерской">${steps.map((level, i) => `<button type="button" data-step="${i}" ${i === step ? 'aria-current="step"' : ''}><span>${i + 1}</span>${lang === 'kz' ? kzText.steps[i].title : level.title}</button>`).join('')}</nav>
     ${lockNote ? `<p class="lock-note">${lockNote}</p>` : ''}
     <div class="workspace-layout">
       <article class="mission-card" aria-labelledby="mission-title">
         <p class="eyebrow">ШАГ ${step + 1} ИЗ ${steps.length}</p>
         <h2 id="mission-title" tabindex="-1">${item.title}</h2>
         <p class="mission-intro">${taskCopy[step][0]}</p><p class="mission-instruction">${taskCopy[step][1]}</p>
+        <div class="tutor-box">
+          <div class="tutor-head">
+            <span>🤖 <strong>${lang === 'kz' ? kzText.tutorHead : 'Тьютор-помощник: как работать на этом шаге'}</strong></span>
+            <button type="button" class="tutor-toggle" data-action="tutor">${tutorOpen ? (lang === 'kz' ? kzText.tutorHide : 'Скрыть') : (lang === 'kz' ? kzText.tutorShow : 'Показать')}</button>
+          </div>
+          ${tutorOpen ? `<p class="tutor-text">${lang === 'kz' ? kzText.tutorGuides[step] : tutorGuides[step]}</p>` : ''}
+        </div>
         ${renderStep()}
         <p class="notice" id="work-notice" role="status" ${notice ? '' : 'hidden'}>${html(notice)}</p>
         <div class="mission-actions">
-          <button class="outline" type="button" data-step="${step - 1}" ${step === 0 ? 'disabled' : ''}>← Назад</button>
-          ${step < steps.length - 1 ? `<button class="button" type="button" data-step="${step + 1}">Дальше →</button>` : `<button class="button" type="button" data-action="submit" ${editable ? '' : 'disabled'}>Отправить учителю ✓</button>`}
+          <button class="outline" type="button" data-step="${step - 1}" ${step === 0 ? 'disabled' : ''}>${lang === 'kz' ? kzText.prev : '← Назад'}</button>
+          ${step < steps.length - 1 ? `<button class="button" type="button" data-step="${step + 1}">${lang === 'kz' ? kzText.next : 'Дальше →'}</button>` : `<button class="button" type="button" data-action="submit" ${editable ? '' : 'disabled'}>${lang === 'kz' ? kzText.submit : 'Отправить учителю ✓'}</button>`}
         </div>
         <p class="save-status" id="save-status" role="status">${html(saveMessage || (pending ? 'Сохраняем…' : statusLabel))}</p>
         <button type="button" class="outline small" data-action="retry" ${pending && saveMessage ? '' : 'hidden'}>Повторить сохранение</button>
@@ -268,12 +346,47 @@ function updateField(field, value, redraw = true) {
   if (redraw) render();
 }
 
+function playTone(freq, duration = 0.08, type = 'sine') {
+  if (soundMuted) return;
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = playTone.ctx || (playTone.ctx = new AudioCtx());
+    if (ctx.state === 'suspended') void ctx.resume();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.06, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + duration);
+  } catch {}
+}
+
+function celebrate(layer) {
+  layer.innerHTML = Array.from({ length: 14 }, (_, i) => {
+    const left = 10 + (i * 6.5) % 85;
+    const delay = (i % 5) * 0.08;
+    const sym = ['✦', '★', '✧', '●'][i % 4];
+    const color = ['#ffd166', '#ef476f', '#06d6a0', '#38bdf8'][i % 4];
+    return `<span style="left:${left}%;animation-delay:${delay}s;color:${color}">${sym}</span>`;
+  }).join('');
+  layer.hidden = false;
+}
+
 async function play() {
   const id = ++animation;
   const scene = qs('#game-scene');
+  const backdrop = qs('#scene-backdrop');
   const hero = qs('#main-sprite');
   const friend = qs('#partner-sprite');
   const bubble = qs('#game-speech');
+  const hud = qs('#scene-hud');
+  const signal = qs('#signal-pulse');
+  const confetti = qs('#confetti-layer');
   const status = qs('#play-status');
   if (!local.hero) {
     status.textContent = 'Сначала выбери главного героя на первом шаге.';
@@ -283,56 +396,118 @@ async function play() {
   const actions = Array.isArray(local.actions) ? [...local.actions] : [];
   const count = Math.min(5, Number(local.count) || 0);
   const totalMoves = count * actions.filter((item) => item === 'step').length;
-  const shortDelay = matchMedia('(prefers-reduced-motion: reduce)').matches ? 80 : 360;
+  const shortDelay = matchMedia('(prefers-reduced-motion: reduce)').matches ? 80 : 400;
   let moved = 0;
   let costume = false;
   const wait = (multiple = 1) => new Promise((resolve) => setTimeout(resolve, shortDelay * multiple));
   const background = (value) => {
     scene.dataset.scene = value || 'empty';
+    backdrop.innerHTML = value ? sceneSvg(value) : '';
     qs('#scene-name').textContent = choices.background[value]?.label || 'Выбери фон';
   };
   hero.style.left = '15%';
+  hero.style.bottom = '10%';
+  hero.innerHTML = characterSvg(local.hero, false);
   hero.classList.remove('changed');
+  if (local.partner) friend.innerHTML = characterSvg(local.partner, false);
   friend.classList.remove('reacting');
   bubble.hidden = true;
+  signal.hidden = true;
+  signal.style.left = '20%';
+  confetti.hidden = true;
+  qs('#scene-overlay').innerHTML = overlaySvg(local.format);
+  const qItems = [...document.querySelectorAll('#quest-items span')];
+  qItems.forEach((el) => el.classList.remove('collected'));
+  hud.hidden = false;
+  hud.textContent = 'Старт!';
   background(local.background1);
   status.textContent = 'Старт!';
+  playTone(440, 0.08);
   await wait();
   for (let round = 0; round < count && actions.length; round += 1) {
     for (const action of actions) {
       if (animation !== id) return;
+      hud.textContent = `Повтор ${round + 1}/${count}`;
       status.textContent = `Повтор ${round + 1} из ${count} · ${choices.block[action]?.label || ''}`;
       if (action === 'step') {
         moved += 1;
-        hero.style.left = `${15 + moved * Math.min(9, 45 / totalMoves)}%`;
+        const nextLeft = 15 + moved * Math.min(11, 52 / (totalMoves || 1));
+        if (local.format === 'game') {
+          // Game: jump over obstacle + earn points
+          hero.style.bottom = '36%';
+          hero.style.left = `${nextLeft}%`;
+          playTone(480 + moved * 40, 0.07, 'square');
+          await wait(0.45);
+          if (animation !== id) return;
+          hero.style.bottom = '10%';
+          hud.textContent = `Очки: ${moved * 10}`;
+        } else if (local.format === 'cartoon') {
+          // Cartoon: theatrical step & frame counter
+          hero.style.left = `${nextLeft}%`;
+          hero.style.bottom = moved % 2 === 1 ? '14%' : '10%';
+          hud.textContent = `Кадр ${moved}`;
+          playTone(392, 0.06, 'sine');
+        } else {
+          // Quest: winding path along checkpoints 1 -> 2 -> 3
+          const arcBottom = [22, 12, 24, 14, 20][(moved - 1) % 5];
+          hero.style.left = `${nextLeft}%`;
+          hero.style.bottom = `${arcBottom}%`;
+          hud.textContent = `Точка ${moved}/${totalMoves || 3}`;
+          playTone(330 + moved * 35, 0.07, 'triangle');
+        }
+        if (qItems[moved - 1]) qItems[moved - 1].classList.add('collected');
       }
       if (action === 'costume') {
         costume = !costume;
+        hero.innerHTML = characterSvg(local.hero, costume);
         hero.classList.toggle('changed', costume);
+        playTone(587, 0.09);
       }
       if (action === 'say') {
         bubble.textContent = 'Привет!';
         bubble.hidden = false;
+        playTone(523, 0.08);
       }
       await wait();
       bubble.hidden = true;
     }
   }
   if (animation !== id) return;
-  if (local.background2) background(local.background2);
+  if (local.background2) {
+    background(local.background2);
+    playTone(659, 0.1);
+  }
   if (cue && local.partner) {
     if (cue === 'touch') {
-      hero.style.left = '78%';
-      await wait(1.4);
+      hero.style.left = '72%';
+      hero.style.bottom = '10%';
+      await wait(1.3);
       if (animation !== id) return;
+    } else {
+      signal.hidden = false;
+      signal.style.left = hero.style.left;
+      await wait(0.15);
+      if (animation !== id) return;
+      signal.style.left = '78%';
+      playTone(784, 0.12);
+      await wait(1.1);
+      if (animation !== id) return;
+      signal.hidden = true;
     }
+    friend.innerHTML = characterSvg(local.partner, true);
     friend.classList.add('reacting');
     if (local.dialogue?.trim()) {
       bubble.textContent = local.dialogue.trim();
       bubble.hidden = false;
     }
+    hud.textContent = '★ Миссия выполнена!';
+    celebrate(confetti);
+    playTone(523, 0.08);
+    setTimeout(() => playTone(659, 0.08), 90);
+    setTimeout(() => playTone(784, 0.16), 180);
     status.textContent = cue === 'touch' ? 'Герои встретились!' : 'Второй герой получил сигнал!';
   } else {
+    hud.hidden = true;
     status.textContent = 'Игра завершилась.';
   }
 }
@@ -391,6 +566,8 @@ workshop.addEventListener('click', async (event) => {
   const { step: target, action, field, add, shift, index } = button.dataset;
   if (target !== undefined) return moveTo(Number(target));
   if (action === 'play') return play();
+  if (action === 'tutor') { tutorOpen = !tutorOpen; render(); return; }
+  if (action === 'mute') { soundMuted = !soundMuted; button.textContent = soundMuted ? '🔇 Без звука' : '🔊 Звук'; return; }
   if (action === 'submit') return submit();
   if (action === 'retry') return flushSave();
   if (action === 'download') {
@@ -424,24 +601,67 @@ workshop.addEventListener('click', async (event) => {
   }
 });
 
-joinForm.addEventListener('submit', async (event) => {
-  event.preventDefault();
+function renderBadgeLogin() {
+  const grid = qs('#badge-grid');
+  if (!grid) return;
+  grid.innerHTML = Object.entries(loginBadges).map(([id, info]) => `
+    <button type="button" class="badge-pick" data-badge="${id}">
+      ${badgeSvg(id)}
+      <span>${lang === 'kz' ? info.nameKz : info.name}</span>
+    </button>
+  `).join('');
+}
+
+function applyLandingLang() {
+  const isKz = lang === 'kz';
+  const btn = qs('#lang-toggle');
+  if (btn) btn.textContent = isKz ? 'ҚАЗ / РУС' : 'РУС / ҚАЗ';
+  if (qs('#join-title')) qs('#join-title').textContent = isKz ? kzText.joinTitle : 'Вход ученика';
+  if (qs('#join-desc')) qs('#join-desc').textContent = isKz ? kzText.joinDesc : 'Нажми на свою картинку с карточки, которую дал учитель — и сразу начнётся ПО.';
+  if (qs('#tutor-landing')) qs('#tutor-landing').innerHTML = isKz ? kzText.tutorLanding : '<strong>🤖 Помощник-тьютор · Как начать:</strong><ol><li>Возьми у учителя карточку с твоей картинкой.</li><li>Найди и нажми эту <b>1 картинку</b> выше.</li><li>Мастерская откроется сразу без ввода кодов!</li></ol>';
+  if (qs('#hero-title')) qs('#hero-title').innerHTML = isKz ? kzText.heroTitle : 'Создай свою<br><em>первую игру!</em>';
+  if (qs('.hero-copy p')) qs('.hero-copy p').textContent = isKz ? kzText.heroDesc : 'Выбери мир и героев, оживи их с помощью блоков и покажи учителю, что у тебя получилось.';
+  if (qs('.hero-button')) qs('.hero-button').innerHTML = isKz ? kzText.heroBtn : 'Начать игру <span aria-hidden="true">→</span>';
+  if (qs('.route-section h2')) qs('.route-section h2').textContent = isKz ? kzText.routeHead : 'От идеи до игры';
+  qs('#route-grid').innerHTML = steps.map((item, index) => `<article class="route-card">
+    <div class="route-card-top"><span class="route-icon block-${palette[index]}" aria-hidden="true">${item.icon}</span><span class="route-number">${String(index + 1).padStart(2, '0')}</span></div>
+    <h3>${isKz ? kzText.steps[index].title : item.title}</h3><p>${isKz ? kzText.steps[index].summary : item.summary}</p>
+  </article>`).join('');
+  renderBadgeLogin();
+}
+
+qs('#login-class-tabs')?.addEventListener('click', (event) => {
+  const btn = event.target.closest('[data-login-class]');
+  if (!btn) return;
+  loginClass = btn.dataset.loginClass;
+  qs('#join-error').hidden = true;
+  renderBadgeLogin();
+});
+
+qs('#lang-toggle')?.addEventListener('click', () => {
+  lang = lang === 'ru' ? 'kz' : 'ru';
+  localStorage.setItem('igradel_lang', lang);
+  applyLandingLang();
+  if (student) render();
+});
+
+qs('#badge-grid')?.addEventListener('click', async (event) => {
+  const btn = event.target.closest('[data-badge]');
+  if (!btn) return;
   const errorNode = qs('#join-error');
-  const button = joinForm.querySelector('button');
   errorNode.hidden = true;
-  button.disabled = true;
+  btn.disabled = true;
   try {
-    const result = await api('student/login', 'POST', { code: qs('#join-code').value.trim() });
+    const result = await api('student/login', 'POST', { badge: btn.dataset.badge });
     setSession(result);
     notice = '';
-    joinForm.reset();
     render(true);
     window.scrollTo(0, 0);
   } catch (error) {
-    errorNode.textContent = error.message || 'Проверь код и попробуй ещё раз.';
+    errorNode.textContent = error.message || 'Картинка не подошла. Проверь класс и попробуй снова.';
     errorNode.hidden = false;
   } finally {
-    button.disabled = false;
+    btn.disabled = false;
   }
 });
 
@@ -452,7 +672,7 @@ logout.addEventListener('click', async () => {
     student = undefined;
     local = {};
     render();
-    qs('#join-code').focus();
+    renderBadgeLogin();
   } catch (error) {
     showNotice(error.message);
   }
@@ -500,3 +720,5 @@ api('session').then((result) => {
   }
 }).catch(() => {});
 
+
+applyLandingLang();

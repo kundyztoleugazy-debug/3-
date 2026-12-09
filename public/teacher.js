@@ -1,5 +1,6 @@
 import { choices, criteria, maxScore, steps, suggestScores } from './assessment.js';
 import { downloadScratch } from './scratch.js';
+import { loginBadges, badgeSvg } from './artwork.js';
 
 const byId = id => document.getElementById(id);
 const overview = { classes: [], students: [] };
@@ -182,6 +183,7 @@ function renderEvidence(data) {
   const evidence = byId('draft-evidence');
   const fields = [
     ['Название', data.title],
+    ['Формат', choiceLabel(choices.format, data.format)],
     ['Тема', choiceLabel(choices.theme, data.theme)],
     ['Главный герой', choiceLabel(choices.hero, data.hero)],
     ['Второй персонаж', choiceLabel(choices.hero, data.partner)],
@@ -341,8 +343,11 @@ function setAddForm(open) {
 
 function presentCode(code, name) {
   const card = byId('code-card');
-  setText('issued-code', code);
-  setText('code-description', 'Передайте код только этому ученику: ' + name + '.');
+  const id = String(code || '').trim();
+  const label = loginBadges[id]?.name || id;
+  byId('issued-code').innerHTML = `<span class="teacher-badge-chip">${badgeSvg(id)}<span>${label}</span></span>`;
+  byId('issued-code').dataset.textCode = label;
+  setText('code-description', 'Передайте эту картинку ученику: ' + name + '.');
   card.hidden = false;
   byId('copy-code').focus();
 }
@@ -552,7 +557,7 @@ byId('copy-code').addEventListener('click', async () => {
   const code = byId('issued-code');
   if (navigator.clipboard) {
     try {
-      await navigator.clipboard.writeText(code.textContent);
+      await navigator.clipboard.writeText(code.dataset.textCode || code.textContent);
       announce('Код скопирован.');
       return;
     } catch {
@@ -604,3 +609,46 @@ try {
   showLogin();
   feedback('login-error', error.message);
 }
+
+byId('print-cards')?.addEventListener('click', () => {
+  const students = overview.students
+    .filter((s) => s.classId === selectedClass)
+    .sort((a, b) => a.name.localeCompare(b.name, 'ru'));
+  if (!students.length) {
+    feedback('dashboard-error', 'В этом классе пока нет учеников.');
+    return;
+  }
+  const win = window.open('', '_blank', 'width=900,height=700');
+  if (!win) {
+    feedback('dashboard-error', 'Разрешите всплывающие окна для печати карточек.');
+    return;
+  }
+  const cardsHtml = students.map((s) => {
+    const id = typeof s.badgeCode === 'string' ? s.badgeCode : (Array.isArray(s.badgeCode) ? s.badgeCode[0] : '');
+    const badges = id
+      ? `<div class="p-badge" style="grid-column:1/-1">${badgeSvg(id)}<span>${loginBadges[id]?.name || id}</span></div>`
+      : '<div class="p-none">Нажмите «Новый код» у ученика</div>';
+    return `<div class="p-card">
+      <div class="p-head"><strong>${s.name.replace(/[<>&"]/g, '')}</strong><span>3 «${selectedClass}»</span></div>
+      <div class="p-row">${badges}</div>
+    </div>`;
+  }).join('');
+  win.document.write(`<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>Карточки 3 «${selectedClass}»</title>
+    <style>
+      body{font-family:system-ui,sans-serif;margin:16px;color:#1e1b2e}
+      h1{font-size:18px;margin:0 0 12px}
+      .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+      .p-card{border:1.5px dashed #8a79b8;border-radius:12px;padding:10px;break-inside:avoid}
+      .p-head{display:flex;justify-content:space-between;font-size:13px;margin-bottom:8px;border-bottom:1px solid #ece6f6;padding-bottom:4px}
+      .p-row{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center}
+      .p-badge svg{width:46px;height:50px;display:block;margin:0 auto}
+      .p-badge span{font-size:11px;font-weight:700;display:block}
+      .p-none{grid-column:1/-1;font-size:11px;color:#666}
+      @media print{.no-print{display:none}}
+    </style></head><body>
+    <button class="no-print" onclick="window.print()" style="margin-bottom:12px;padding:8px 14px;font-weight:700;cursor:pointer">🖨️ Печать</button>
+    <h1>Карточки входа · 3 «${selectedClass}»</h1>
+    <div class="grid">${cardsHtml}</div>
+    </body></html>`);
+  win.document.close();
+});

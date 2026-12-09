@@ -1,98 +1,7 @@
+import { characters, scenery, sceneSvg, characterSvg } from "./artwork.js";
 const encoder = new TextEncoder();
 const moveDistance = 44;
 
-const scenery = {
-  meadow: {name: "Поляна", colors: ["#a4e8ed", "#d4f4de", "#69b974", "#207c53"]},
-  forest: {name: "Лес", colors: ["#c1ecdb", "#f2edb6", "#548850", "#245743"]},
-  stars: {name: "Звёзды", colors: ["#13133c", "#352965", "#584528", "#d1956f"]},
-  moon: {name: "Луна", colors: ["#172440", "#536983", "#9486be", "#62597f"]},
-  stage: {name: "Театр", colors: ["#743459", "#da766d", "#704056", "#dca98a"]},
-  gallery: {name: "Галерея", colors: ["#eed6b6", "#fff1cd", "#d89d75", "#ab705a"]},
-};
-
-const characters = {
-  cat: {name: "Кот", coat: "#f5a446", light: "#fff0c6"},
-  fox: {name: "Лиса", coat: "#f27a41", light: "#fff0d5"},
-  robot: {name: "Робот", coat: "#63c5dd", light: "#d9f8fa"},
-  rabbit: {name: "Кролик", coat: "#c497e9", light: "#f6e2fc"},
-};
-
-function sceneSvg(id) {
-  const [sky, horizon, ground, detail] = scenery[id].colors;
-  const terrestrial = id === "meadow" || id === "forest";
-  const space = id === "stars" || id === "moon";
-  let illustration;
-  if (terrestrial) {
-    const trees = id === "forest"
-      ? [35, 85, 160, 318, 380, 437].map((x, index) => `
-        <path d="M${x} 239V${123 + (index % 3) * 14}" stroke="#554339" stroke-width="10"/>
-        <path d="M${x - 29} 195L${x} ${90 + (index % 3) * 14}l29 105Z" fill="${index % 2 ? "#2d7456" : "#438f66"}"/>`).join("")
-      : `<ellipse cx="376" cy="80" rx="34" ry="34" fill="#ffdb84"/>
-        <path d="M32 95q10-20 31-9q14-29 41-7q30-5 36 16H32ZM210 64q13-22 32-10q12-16 29 10h-61Z" fill="#fffbee"/>`;
-    const flowers = [16, 56, 109, 148, 315, 366, 404, 447].map((x, index) => {
-      const y = 285 + (index % 3) * 22;
-      return `<path d="M${x} ${y + 18}v-18" stroke="${detail}" stroke-width="3"/>
-        <circle cx="${x}" cy="${y}" r="5" fill="${index % 2 ? "#ffdeb0" : "#ffeaf0"}"/>`;
-    }).join("");
-    illustration = `${trees}<path d="M0 238Q94 179 205 235T480 221V360H0Z" fill="${ground}"/>
-      <path d="M0 283q116-39 235 0t245-12v89H0Z" opacity=".22" fill="${detail}"/>
-      ${flowers}`;
-  } else if (space) {
-    const stars = Array.from({length: 32}, (_, index) => {
-      const x = (index * 113 + 24) % 480;
-      const y = (index * 71 + 16) % 222;
-      return `<circle cx="${x}" cy="${y}" r="${index % 6 === 0 ? 2.6 : 1.3}" fill="#fff1c9"/>`;
-    }).join("");
-    illustration = `${stars}<circle cx="361" cy="86" r="45" fill="${id === "stars" ? "#e9a9cb" : "#eac699"}"/>
-      <ellipse cx="361" cy="86" rx="65" ry="12" fill="none" stroke="#f2dccb" stroke-width="3" transform="rotate(-19 361 86)"/>
-      <path d="M0 253q80-30 167 3t192-9q67-20 121-4v117H0Z" fill="${ground}"/>
-      <ellipse cx="82" cy="295" rx="34" ry="8" fill="${detail}"/><ellipse cx="366" cy="318" rx="58" ry="13" fill="${detail}"/>`;
-  } else if (id === "stage") {
-    illustration = `<path d="M0 0h115q-12 136-72 230H0ZM480 0H365q12 136 72 230h43Z" fill="#903258"/>
-      <path d="M18 0q10 119-9 218M49 0q3 109-15 195m398-195q-3 109 15 195m18-195q-10 119 9 218" fill="none" stroke="#b4516c" stroke-width="8"/>
-      <path d="M186 36h19l111 234H64Z" fill="#ffebbf" opacity=".23"/>
-      <path d="M0 246h480v114H0Z" fill="${ground}"/><ellipse cx="237" cy="273" rx="141" ry="23" fill="${detail}" opacity=".45"/>`;
-  } else {
-    const art = ["#e6926c", "#77aa90", "#8499c3"].map((color, index) => {
-      const x = 66 + index * 130;
-      return `<rect x="${x}" y="70" width="88" height="102" rx="5" fill="#ae6549"/>
-        <rect x="${x + 6}" y="76" width="76" height="90" rx="2" fill="#fff9ea"/>
-        <path d="M${x + 17} 147q17-64 34-26q12-32 27 24Z" fill="${color}"/>
-        <circle cx="${x + 59}" cy="101" r="11" fill="#edbe70"/>`;
-    }).join("");
-    illustration = `${art}<path d="M0 251h480v109H0Z" fill="${ground}"/>
-      <path d="M0 255h480M0 290h480M0 332h480M90 360l91-109m227 109-82-109" stroke="${detail}" stroke-width="3" opacity=".64"/>`;
-  }
-
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360" viewBox="0 0 480 360">
-    <defs><linearGradient id="sky" x2="0" y2="100%"><stop stop-color="${sky}"/><stop offset="1" stop-color="${horizon}"/></linearGradient></defs>
-    <path d="M0 0h480v360H0Z" fill="url(#sky)"/>${illustration}
-  </svg>`;
-}
-
-function characterSvg(id, active) {
-  const {coat, light} = characters[id];
-  const face = id === "robot"
-    ? `<path d="M40 22V11" stroke="#29334c"/><circle cx="40" cy="9" r="4" fill="#fdb36c"/>
-      <rect x="15" y="22" width="50" height="38" rx="11" fill="${coat}"/>
-      <rect x="22" y="28" width="36" height="23" rx="7" fill="#29334c"/>`
-    : `<path d="${id === "rabbit" ? "M23 32q-12-25-2-29q10-2 14 28M46 31q4-29 14-28q10 4-2 29" : "M19 38L17 14l20 14m8 0l19-14-2 24"}" fill="${coat}"/>
-       <path d="M18 41q1-18 22-18t22 18q2 20-22 22-24-2-22-22Z" fill="${coat}"/>
-       <path d="M24 45q8-4 16 1 8-5 16-1-2 13-16 13t-16-13Z" fill="${light}" stroke="none"/>`;
-  const eyes = id === "robot" ? "#f0ffff" : "#252640";
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="80" height="86" viewBox="0 0 80 86">
-    <g stroke="#303149" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 ${active ? -3 : 0})">
-      ${id === "cat" || id === "fox" ? `<path d="M54 67q15 ${active ? "-26" : "-15"} 20-8q-1 11-19 17Z" fill="${coat}"/>` : ""}
-      <path d="M33 65L21 ${active ? 54 : 70}M47 65l12 ${active ? -12 : 5}" stroke="${coat}" stroke-width="10"/>
-      <path d="M30 58q-8 16 2 20h16q10-4 2-20Z" fill="${coat}"/>
-      <ellipse cx="31" cy="78" rx="9" ry="5" fill="${light}"/><ellipse cx="50" cy="78" rx="9" ry="5" fill="${light}"/>
-      ${face}
-      <ellipse cx="32" cy="${id === "robot" ? 37 : 40}" rx="2.3" ry="${active ? 1.3 : 3.1}" fill="${eyes}" stroke="none"/>
-      <ellipse cx="48" cy="${id === "robot" ? 37 : 40}" rx="2.3" ry="${active ? 1.3 : 3.1}" fill="${eyes}" stroke="none"/>
-      <path d="M36 ${id === "robot" ? 44 : 50}q4 5 8 0" fill="none" stroke="${eyes}" stroke-width="1.8"/>
-    </g>
-  </svg>`;
-}
 
 const md5Shifts = [
   7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22,
@@ -280,10 +189,25 @@ export function createScratchProject(data) {
 
   stage.stack([stage.add("event_whenflagclicked"), switchBackdrop(stage, first.name)]);
 
-  const body = data.actions.map((action) => {
-    if (action === "step") return hero.add("motion_changexby", {DX: numberInput(movement)});
-    if (action === "costume") return hero.add("looks_nextcostume");
-    return hero.add("looks_sayforsecs", {MESSAGE: textInput("Привет!"), SECS: numberInput(0.4, 5)});
+  const body = data.actions.flatMap((action) => {
+    if (action === "step") {
+      if (data.format === "game") {
+        return [
+          hero.add("motion_changeyby", {DY: numberInput(32)}),
+          hero.add("motion_changexby", {DX: numberInput(movement)}),
+          hero.add("motion_changeyby", {DY: numberInput(-32)}),
+        ];
+      }
+      if (data.format === "quest") {
+        return [
+          hero.add("motion_changexby", {DX: numberInput(movement)}),
+          hero.add("motion_changeyby", {DY: numberInput(14)}),
+        ];
+      }
+      return [hero.add("motion_changexby", {DX: numberInput(movement)})];
+    }
+    if (action === "costume") return [hero.add("looks_nextcostume")];
+    return [hero.add("looks_sayforsecs", {MESSAGE: textInput("Привет!"), SECS: numberInput(0.4, 5)})];
   });
   body.push(hero.add("control_wait", {DURATION: numberInput(0.4, 5)}));
   const heroStack = [

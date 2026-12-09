@@ -87,6 +87,7 @@ database.exec(`
     );
   END;
 `);
+try { database.exec('ALTER TABLE students ADD COLUMN badge_code TEXT'); } catch {}
 const addClass = database.prepare('INSERT OR IGNORE INTO classes (id) VALUES (?)');
 for (const classId of classes) addClass.run(classId);
 
@@ -99,10 +100,10 @@ const queries = {
   activity: database.prepare('SELECT kind, step, at FROM activity WHERE student_id = ? ORDER BY id DESC LIMIT 30'),
   studentByCode: database.prepare('SELECT * FROM students WHERE code_hash = ?'),
   addStudent: database.prepare(`
-    INSERT INTO students (id, name, class_id, code_hash, updated_at)
-    VALUES (?, ?, ?, ?, ?)
+    INSERT INTO students (id, name, class_id, code_hash, badge_code, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?)
   `),
-  changeCode: database.prepare('UPDATE students SET code_hash = ? WHERE id = ?'),
+  changeCode: database.prepare('UPDATE students SET code_hash = ?, badge_code = ? WHERE id = ?'),
   beginWork: database.prepare(`
     UPDATE students SET status = 'in-progress', updated_at = ?
     WHERE id = ? AND status = 'not-started'
@@ -182,8 +183,12 @@ function workView(row) {
   return { student: studentView(row), classOpen: Boolean(queries.class.get(row.class_id).open) };
 }
 
+function teacherStudentView(row) {
+  return { ...studentView(row), badgeCode: row.badge_code || null };
+}
+
 function detailView(row) {
-  return { student: studentView(row), activity: queries.activity.all(row.id) };
+  return { student: teacherStudentView(row), activity: queries.activity.all(row.id) };
 }
 
 function getStudent(id) {
@@ -192,14 +197,20 @@ function getStudent(id) {
   return row;
 }
 
+const loginBadgeIds = [
+  'bars', 'aidana', 'arman', 'berkut', 'robot', 'fox', 'rocket', 'crystal',
+  'star', 'planet', 'yurt', 'tulip', 'mountain', 'laptop', 'gamepad', 'lightning',
+  'compass', 'key', 'crown', 'sun', 'shield', 'book', 'apple', 'medal',
+  'comet', 'owl', 'tiger', 'lion', 'dolphin', 'butterfly', 'rainbow', 'balloon',
+  'camera', 'trophy', 'magnet', 'bell',
+];
+
 function newCode() {
-  let normalized;
-  let hash;
-  do {
-    normalized = Array.from(randomBytes(10), (byte) => codeAlphabet[byte & 31]).join('');
-    hash = digest(normalized);
-  } while (queries.studentByCode.get(hash));
-  return { code: `${normalized.slice(0, 5)}-${normalized.slice(5)}`, hash };
+  const available = loginBadgeIds.filter((id) => !queries.studentByCode.get(digest(id)));
+  if (!available.length) fail(400, 'Закончились свободные картинки (максимум 36 учеников).');
+  const code = available[randomBytes(1)[0] % available.length];
+  const hash = digest(code);
+  return { code, hash };
 }
 
 function tokenHash(token, role) {
@@ -310,6 +321,7 @@ const isChoice = (group) => (value) => typeof value === 'string' && Object.hasOw
 const isText = (max) => (value) => typeof value === 'string' && value.length <= max;
 const isList = (max, itemCheck) => (value) => Array.isArray(value) && value.length <= max && value.every(itemCheck);
 const draftFields = {
+  format: isChoice('format'),
   theme: isChoice('theme'),
   hero: isChoice('hero'),
   partner: isChoice('hero'),
@@ -317,6 +329,7 @@ const draftFields = {
   diagram: isList(7, isChoice('block')),
   background1: isChoice('background'),
   background2: isChoice('background'),
+  collectible: isChoice('collectible'),
   count: (value) => Number.isInteger(value) && value >= 1 && value <= 5,
   actions: isList(4, (value) => ['step', 'costume', 'say'].includes(value)),
   cue: isChoice('cue'),
@@ -365,11 +378,16 @@ async function handleApi(request, response, path) {
 
   if (route === 'POST /api/student/login') {
     const recordFailure = loginLimit(request, 'student');
-    const code = typeof body.code === 'string' ? body.code.toUpperCase().replace(/[-\s]/g, '') : '';
-    const student = code.length === 10 ? queries.studentByCode.get(digest(code)) : null;
+    let student = null;
+    if (typeof body.badge === 'string' && loginBadgeIds.includes(body.badge)) {
+      student = queries.studentByCode.get(digest(body.badge));
+    } else if (typeof body.code === 'string') {
+      const legacy = body.code.toUpperCase().replace(/[-\s]/g, '');
+      if (legacy.length === 10) student = queries.studentByCode.get(digest(legacy));
+    }
     if (!student) {
       recordFailure();
-      fail(401, 'Код не подошёл. Проверь его и попробуй снова.');
+      fail(401, 'Эта картинка не подошла. Проверь свою карточку и попробуй другую.');
     }
     startSession(request, response, 'student', student.id);
     if (queries.class.get(student.class_id).open) queries.beginWork.run(now(), student.id);
@@ -399,7 +417,7 @@ async function handleApi(request, response, path) {
 
   if (route === 'GET /api/teacher/overview') {
     requireRole(request, 'teacher');
-    return { classes: queries.classes.all().map(classView), students: queries.students.all().map(studentView) };
+    return { classes: queries.classes.all().map(classView), students: queries.students.all().map(teacherStudentView) };
   }
 
   if (route === 'POST /api/teacher/students') {
@@ -409,8 +427,8 @@ async function handleApi(request, response, path) {
     if (!classes.includes(body.classId)) fail(400, 'Выберите класс ученика.');
     const { code, hash } = newCode();
     const id = randomUUID();
-    queries.addStudent.run(id, name, body.classId, hash, now());
-    return { student: studentView(getStudent(id)), code };
+    queries.addStudent.run(id, name, body.classId, hash, code, now());
+    return { student: teacherStudentView(getStudent(id)), code };
   }
 
   const studentMatch = path.match(/^\/api\/teacher\/students\/([a-f0-9-]{36})$/);
@@ -424,7 +442,7 @@ async function handleApi(request, response, path) {
       const { code, hash } = newCode();
       database.exec('BEGIN IMMEDIATE');
       try {
-        queries.changeCode.run(hash, id);
+        queries.changeCode.run(hash, code, id);
         queries.deleteStudentSessions.run(id);
         database.exec('COMMIT');
       } catch (error) {

@@ -679,3 +679,7 @@
     padding-inline: 8px;
   }
 }
+
+.teacher-code { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.teacher-badge-chip { display: inline-grid; place-items: center; gap: 2px; padding: 6px 10px; border-radius: 10px; background: #fff; border: 1.5px solid #d5c7f3; font-size: 12px; font-weight: 700; color: #31177a; }
+.teacher-badge-chip svg { width: 44px; height: 48px; display: block; }

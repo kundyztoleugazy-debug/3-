@@ -16,6 +16,7 @@
         Игра<span class="brand-accent">Дел</span>
       </a>
       <nav aria-label="Разделы">
+        <button class="outline small" id="lang-toggle" type="button">РУС / ҚАЗ</button>
         <a href="#route" class="top-link" id="route-link">Маршрут</a>
         <a href="/teacher" class="outline top-teacher"><span aria-hidden="true">♙</span> Кабинет учителя</a>
         <button class="outline" id="logout" type="button" hidden>Выйти</button>
@@ -43,15 +44,19 @@
         <aside class="join-card" id="join" aria-labelledby="join-title">
           <div class="join-icon" aria-hidden="true">⚡</div>
           <h2 id="join-title">Вход ученика</h2>
-          <p>Введи личный код, который дал учитель. Он откроет твою игру.</p>
-          <form id="join-form">
-            <label for="join-code">Твой код</label>
-            <div class="join-form-row">
-              <input id="join-code" name="code" placeholder="Код ученика" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="32" required>
-              <button type="submit" class="button" aria-label="Войти">→</button>
-            </div>
+          <p id="join-desc">Нажми на свою картинку с карточки, которую дал учитель — и сразу начнётся ПО.</p>
+          <div id="join-form">
+            <div class="badge-grid" id="badge-grid"></div>
             <p id="join-error" class="error" role="alert" hidden></p>
-          </form>
+          </div>
+          <div class="tutor-mini" id="tutor-landing">
+            <strong>🤖 Помощник-тьютор · Как начать:</strong>
+            <ol>
+              <li>Посмотри на свою картинку на карточке от учителя.</li>
+              <li>Найди и нажми эту <b>1 картинку</b> выше.</li>
+              <li>Мастерская откроется сразу без ввода кодов!</li>
+            </ol>
+          </div>
         </aside>
       </div>
     </section>

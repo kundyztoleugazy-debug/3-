@@ -147,10 +147,11 @@ button.block { min-height: 41px; }
 .game-scene[data-scene="gallery"] { background: linear-gradient(#d19dd8, #efcfa3 70%, #9672a4 71%); }
 .scene-name { display: inline-block; position: absolute; top: 10px; left: 10px; padding: 4px 7px; border-radius: 7px; color: white; background: #221537c7; font-size: 11px; font-weight: 730; }
 .scene-deco { position: absolute; inset: 24% 0 auto; color: #ffffffa5; text-align: center; font-size: 30px; }
-.sprite { position: absolute; bottom: 16%; transform: translateX(-50%); font-size: clamp(32px, 5vw, 62px); line-height: 1; transition: left .3s ease, transform .3s ease, filter .3s ease; filter: drop-shadow(0 5px 4px #20153560); }
+.sprite { position: absolute; bottom: 10%; width: clamp(56px, 7.5vw, 82px); height: clamp(60px, 8vw, 88px); transform: translateX(-50%); transition: left .35s ease, transform .3s ease, filter .3s ease; filter: drop-shadow(0 6px 6px #18102a55); z-index: 2; }
+.sprite svg { width: 100%; height: 100%; display: block; }
 .main-sprite { left: 15%; color: #d4b6ff; }
 .partner-sprite { left: 81%; }
-.sprite.changed { filter: hue-rotate(115deg) drop-shadow(0 0 10px #ffde81); transform: translateX(-50%) rotate(-10deg) scale(1.15); }
+.sprite.changed { filter: drop-shadow(0 0 12px #ffde81); transform: translateX(-50%) scale(1.12); }
 .sprite.reacting { transform: translateX(-50%) translateY(-7px) rotate(8deg); }
 .speech { position: absolute; right: 6px; bottom: 56%; max-width: 78%; padding: 8px 10px; border-radius: 12px 12px 2px 12px; background: white; font-size: 13px; font-weight: 740; overflow-wrap: anywhere; }
 .run-button { width: 100%; margin-top: 12px; }
@@ -193,3 +194,50 @@ dialog::backdrop { background: #21153899; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
 }
+
+.choice-svg { display: block; width: 56px; height: 60px; margin-bottom: 4px; }
+.choice-svg svg { width: 100%; height: 100%; display: block; }
+.choice-thumb { display: block; width: 100%; height: 62px; border-radius: 8px; overflow: hidden; margin-bottom: 5px; border: 1px solid #e2d8f3; }
+.choice-thumb svg { width: 100%; height: 100%; display: block; }
+.scene-backdrop { position: absolute; inset: 0; z-index: 0; }
+.scene-backdrop svg { width: 100%; height: 100%; display: block; }
+.scene-name { z-index: 3; }
+.scene-hud { position: absolute; top: 10px; right: 10px; z-index: 3; padding: 4px 9px; border-radius: 99px; background: #221537c7; color: #ffe680; font-size: 11px; font-weight: 760; }
+.sound-toggle { border: 1px solid #ded5f2; background: #faf8fe; color: var(--purple-dark); border-radius: 99px; padding: 4px 10px; font-size: 12px; font-weight: 700; cursor: pointer; }
+.sound-toggle:hover { background: #efe8ff; }
+.signal-pulse { position: absolute; bottom: 32%; z-index: 3; font-size: 24px; transform: translateX(-50%); transition: left .42s ease; filter: drop-shadow(0 0 10px #ffd166); }
+.confetti-layer { position: absolute; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; }
+.confetti-layer span { position: absolute; top: -10px; font-size: 18px; animation: confetti-fall 1.4s ease-out forwards; }
+@keyframes confetti-fall {
+  0% { transform: translateY(0) rotate(0deg) scale(.8); opacity: 1; }
+  100% { transform: translateY(240px) rotate(220deg) scale(1.2); opacity: 0; }
+}
+
+.tutor-mini { margin-top: 14px; padding: 12px; border-radius: 12px; background: #ffffff; border: 1px solid #dfd2fa; font-size: 13px; color: #36255c; }
+.tutor-mini ol { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+.tutor-box { margin-bottom: 16px; padding: 11px 13px; border-radius: 12px; background: #eef7ff; border: 1px solid #c7e2ff; color: #163a5f; }
+.tutor-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
+.tutor-toggle { border: 1px solid #b6d8ff; background: #ffffff; color: #163a5f; border-radius: 8px; padding: 3px 9px; font-size: 12px; font-weight: 700; cursor: pointer; }
+.tutor-text { margin: 7px 0 0; font-size: 13px; line-height: 1.45; }
+.scene-overlay { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.scene-overlay svg { width: 100%; height: 100%; display: block; }
+.quest-items { position: absolute; left: 26%; right: 32%; bottom: 22%; z-index: 2; display: flex; justify-content: space-between; pointer-events: none; font-size: 20px; }
+.quest-items span { transition: transform .3s ease, opacity .3s ease; filter: drop-shadow(0 3px 4px #00000044); }
+.quest-items span.collected { transform: translateY(-22px) scale(1.3); opacity: 0; }
+
+.badge-slots-row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.badge-slots { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.badge-slot { height: 54px; border: 2px dashed #c8b6f2; border-radius: 11px; background: #fff; display: grid; place-items: center; color: #9c88c9; font-weight: 800; font-size: 18px; }
+.badge-slot.filled { border-style: solid; border-color: #7049ee; background: #f6f1ff; }
+.badge-slot svg { width: 42px; height: 46px; display: block; }
+.badge-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px; }
+.badge-pick { border: 1.5px solid #dfd3f8; background: #fff; border-radius: 10px; padding: 6px 4px; display: grid; place-items: center; gap: 2px; cursor: pointer; font-size: 10px; font-weight: 700; color: #362266; }
+.badge-pick:hover:not(:disabled) { border-color: #7049ee; background: #f7f3ff; }
+.badge-pick:disabled { opacity: .5; cursor: not-allowed; }
+.badge-pick svg { width: 38px; height: 40px; display: block; }
+.badge-submit { width: 100%; }
+
+.class-picks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
+.class-pill { border: 1.5px solid #d5c7f3; background: #fff; color: #362266; border-radius: 10px; padding: 8px 6px; font-weight: 800; font-size: 13px; cursor: pointer; }
+.class-pill[aria-pressed="true"] { background: #7049ee; color: #fff; border-color: #7049ee; }
+.badge-grid { max-height: 250px; overflow-y: auto; padding-right: 2px; }

@@ -8,24 +8,34 @@ export const steps = [
 ];
 
 export const choices = {
+  format: {
+    quest: { label: 'Квест', icon: '🗺️', detail: 'Сюжетное приключение: участники проходят цепочку заданий, чтобы достичь конкретной цели.' },
+    game: { label: 'Игра', icon: '🎮', detail: 'Деятельность с заданными правилами, где важны процесс, преодоление вызовов и общение.' },
+    cartoon: { label: 'Мультфильм', icon: '🎬', detail: 'Анимационный фильм, где рисунки или модели «оживают» за счёт смены кадров и костюмов.' },
+  },
   theme: {
-    garden: { label: 'Лес добрых дел', icon: '🌿', detail: 'Помоги другу найти дорогу.' },
-    space: { label: 'Космическая миссия', icon: '🚀', detail: 'Передай сигнал на другой планете.' },
-    stage: { label: 'Сцена искусств', icon: '🎨', detail: 'Пригласи друга на выступление.' },
+    alatau: { label: 'Тайна гор Алатау', icon: '🏔️', detail: 'Пройди горную тропу и передай карту другу.' },
+    space: { label: 'Миссия «Байконур»', icon: '🚀', detail: 'Стартуй с космодрома и передай сигнал на Луну.' },
+    steppe: { label: 'Степное приключение', icon: '🌷', detail: 'Отправляйся через цветущую степь к юрте у реки.' },
+    tech: { label: 'Школа будущего', icon: '⚡', detail: 'Испытай умного героя в лаборатории и парке.' },
   },
   hero: {
-    cat: { label: 'Кот', icon: '🐱' },
-    fox: { label: 'Лиса', icon: '🦊' },
-    robot: { label: 'Робот', icon: '🤖' },
-    rabbit: { label: 'Кролик', icon: '🐰' },
+    bars: { label: 'Снежный барс', icon: '🐆', detail: 'Хранитель гор' },
+    aidana: { label: 'Айдана', icon: '👧', detail: 'Изобретательница' },
+    arman: { label: 'Арман', icon: '🧑‍🚀', detail: 'Исследователь' },
+    berkut: { label: 'Беркут', icon: '🦅', detail: 'Степной орёл' },
+    robot: { label: 'Робот Дос', icon: '🤖', detail: 'Умный помощник' },
+    fox: { label: 'Лисичка Корсак', icon: '🦊', detail: 'Следопыт' },
   },
   background: {
-    meadow: { label: 'Поляна', icon: '🌼' },
-    forest: { label: 'Лес', icon: '🌲' },
-    stars: { label: 'Звёзды', icon: '✨' },
-    moon: { label: 'Луна', icon: '🌙' },
-    stage: { label: 'Театр', icon: '🎭' },
-    gallery: { label: 'Галерея', icon: '🖼️' },
+    valley: { label: 'Горная долина', icon: '🏔️' },
+    lake: { label: 'Горное озеро', icon: '🏞️' },
+    baikonur: { label: 'Космодром', icon: '🚀' },
+    moon: { label: 'Лунная станция', icon: '🌕' },
+    steppe: { label: 'Весенняя степь', icon: '🌷' },
+    yurt: { label: 'Юрта у реки', icon: '⛺' },
+    lab: { label: 'Робо-лаборатория', icon: '🔬' },
+    park: { label: 'Умный парк', icon: '🏙️' },
   },
   block: {
     start: { label: 'Старт', icon: '▶', style: 'event' },
@@ -34,6 +44,12 @@ export const choices = {
     costume: { label: 'Сменить костюм', icon: '✦', style: 'looks' },
     end: { label: 'Конец', icon: '■', style: 'event' },
     say: { label: 'Сказать «Привет!»', icon: '●', style: 'looks' },
+  },
+  collectible: {
+    gems: { label: 'Кристаллы', icon: '💎', items: ['💎', '💎', '💎'] },
+    stars: { label: 'Звёзды', icon: '⭐', items: ['⭐', '🌟', '✨'] },
+    apples: { label: 'Яблоки', icon: '🍎', items: ['🍎', '🍏', '🍎'] },
+    coins: { label: 'Монетки', icon: '🪙', items: ['🪙', '🪙', '🪙'] },
   },
   cue: {
     message: { label: 'По сигналу', icon: '📨', detail: 'Герой отправляет сигнал. Друг отвечает, когда получает его.' },

@@ -59,6 +59,7 @@
         </div>
         <div class="teacher-class-access">
           <span id="class-access-text" class="teacher-badge"></span>
+          <button id="print-cards" class="teacher-button teacher-button-muted" type="button">🖨️ Карточки для печати</button>
           <button id="class-toggle" class="teacher-button teacher-button-muted" type="button">Закрыть доступ</button>
         </div>
       </div>
@@ -74,7 +75,7 @@
 
       <section id="code-card" class="teacher-code-card" aria-labelledby="code-title" hidden>
         <div>
-          <h2 id="code-title">Код для ученика</h2>
+          <h2 id="code-title">Картинка для входа</h2>
           <p id="code-description"></p>
         </div>
         <strong id="issued-code" class="teacher-code"></strong>
@@ -94,7 +95,7 @@
             <label for="student-name">Имя или псевдоним</label>
             <div class="teacher-add-fields">
               <input id="student-name" name="name" type="text" maxlength="60" required autocomplete="off">
-              <button class="teacher-button teacher-button-primary" type="submit">Создать код</button>
+              <button class="teacher-button teacher-button-primary" type="submit">Создать карточку</button>
             </div>
           </form>
           <p id="no-students" class="teacher-message">Добавьте ученика, чтобы выдать ему код для входа.</p>

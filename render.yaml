@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: igradel
+    runtime: docker
+    plan: free
+    envVars:
+      - key: TEACHER_PASSWORD
+        sync: false
+      - key: SECURE_COOKIES
+        value: "1"
+      - key: DATA_DIR
+        value: /tmp/igradel-data
